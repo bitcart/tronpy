@@ -28,22 +28,29 @@ def public_key_to_addr(pub_key: bytes) -> bytes:
     return b"\x41" + keccak256(pub_key)[-20:]
 
 
+def _checked_raw_address(raw: bytes) -> bytes:
+    """Return ``raw`` if it is a 21-byte TRON address (version byte 0x41), else raise ``BadAddress``."""
+    if len(raw) != 21 or raw[0] != 0x41:
+        raise BadAddress("not a TRON address: expected 21 bytes starting with 0x41")
+    return raw
+
+
 def to_base58check_address(raw_addr: str | bytes) -> str:
     """Convert hex address or base58check address to base58check address(and verify it)."""
     if isinstance(raw_addr, (str,)):
         if raw_addr[0] == "T" and len(raw_addr) == 34:
             try:
-                # assert checked
-                base58.b58decode_check(raw_addr)
+                decoded = base58.b58decode_check(raw_addr)
             except ValueError as e:
                 raise BadAddress("bad base58check format") from e
+            _checked_raw_address(decoded)
             return raw_addr
         if len(raw_addr) == 42:
             if raw_addr.startswith("0x"):  # eth address format
                 return base58.b58encode_check(b"\x41" + bytes.fromhex(raw_addr[2:])).decode()
-            return base58.b58encode_check(bytes.fromhex(raw_addr)).decode()
+            return base58.b58encode_check(_checked_raw_address(bytes.fromhex(raw_addr))).decode()
         if raw_addr.startswith("0x") and len(raw_addr) == 44:
-            return base58.b58encode_check(bytes.fromhex(raw_addr[2:])).decode()
+            return base58.b58encode_check(_checked_raw_address(bytes.fromhex(raw_addr[2:]))).decode()
     elif isinstance(raw_addr, (bytes, bytearray)):
         if len(raw_addr) == 21 and int(raw_addr[0]) == 0x41:
             return base58.b58encode_check(raw_addr).decode()
@@ -68,7 +75,10 @@ def to_tvm_address(raw_addr: str | bytes) -> bytes:
 
 
 def is_base58check_address(value: str) -> bool:
-    return value[0] == "T" and len(base58.b58decode_check(value)) == 21
+    if value[0] != "T":
+        return False
+    decoded = base58.b58decode_check(value)
+    return len(decoded) == 21 and decoded[0] == 0x41
 
 
 def is_hex_address(value: str) -> bool:

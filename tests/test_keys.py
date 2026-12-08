@@ -1,11 +1,12 @@
 import hashlib
 import importlib
 
+import base58
 import pytest
 from cryptography.exceptions import UnsupportedAlgorithm
 from cryptography.hazmat.backends.openssl.backend import backend
 
-from tronpy.exceptions import BadKey, BadSignature
+from tronpy.exceptions import BadAddress, BadKey, BadSignature
 from tronpy.hdwallet import TRON_DEFAULT_PATH, generate_mnemonic, key_from_seed, seed_from_mnemonic
 from tronpy.hdwallet._utils import ec_point
 from tronpy.keys import (
@@ -15,8 +16,10 @@ from tronpy.keys import (
     Signature,
     _secp256k1,
     hash_message,
+    is_address,
     keccak256,
     to_base58check_address,
+    to_hex_address,
 )
 
 SECP256K1_P = 2**256 - 2**32 - 977
@@ -135,6 +138,28 @@ def test_to_base58check_address():
         == to_base58check_address(bytes.fromhex("410000000000000000000000000000000000000000"))
         == to_base58check_address("0x0000000000000000000000000000000000000000")
     )
+
+
+def _other_version(body: bytes, version: int = 0x42) -> str:
+    return base58.b58encode_check(bytes([version]) + body).decode()
+
+
+@pytest.mark.parametrize("version", [0x00, 0x42])
+def test_base58check_address_rejects_other_version_bytes(version):
+    body = bytes(range(20))
+    good = to_base58check_address(b"\x41" + body)
+    assert is_address(good)
+    for value in (
+        _other_version(body, version),
+        bytes([version]).hex() + body.hex(),
+        "0x" + bytes([version]).hex() + body.hex(),
+    ):
+        if value[0] == "T" and len(value) == 34:
+            assert not is_address(value)
+        with pytest.raises(BadAddress):
+            to_base58check_address(value)
+        with pytest.raises(BadAddress):
+            to_hex_address(value)
 
 
 def arrayify(hex_string):
