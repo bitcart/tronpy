@@ -2,6 +2,8 @@
 
 ## Latest changes
 
+Address helpers reject base58check and hex strings whose version byte is not `0x41`: `is_address()` returns False and `to_base58check_address()` / `to_hex_address()` raise `BadAddress`
+
 ## 0.8.0
 
 One async-native client, usable from sync code through `universalasync`. `AsyncTron` and the other `Async*` names remain as aliases for compatibility, but aren't recommended: drop the prefix. See the [migration notes](https://tronpy.bitcart.ai/async/#migrating-to-the-single-client)
